@@ -4,12 +4,15 @@ import { requirePermission } from '@/server/auth';
 import { requireDb, schema } from '@/server/db';
 import { blockDefs, builtinPages } from '@/content/blocks';
 import { fmtDate } from '@/lib/format';
+import { getMarket, markets } from '@/server/market';
 
 export const metadata = { title: 'Pages' };
 export const dynamic = 'force-dynamic';
 
 export default async function PagesHub({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   await requirePermission('content.edit', 'page');
+  const market = await getMarket();
+  const mName = markets.find((m) => m.slug === market)?.name;
   const db = requireDb();
   const [edited, custom] = await Promise.all([
     db.select({ key: schema.contentBlocks.key }).from(schema.contentBlocks),
@@ -19,6 +22,35 @@ export default async function PagesHub({ searchParams }: { searchParams: Promise
       .orderBy(desc(schema.pages.updatedAt)),
   ]);
   const editedKeys = new Set(edited.map((e) => e.key));
+  if (market !== 'all') {
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.services).where(sql`${schema.services.country} = ${market}`);
+    const cards = [
+      { href: `/admin/countries/${market}`, name: `${mName} page`, desc: `Introduction, quick facts, authorities and office details for ${mName}.` },
+      { href: '/admin/services', name: `${mName} services`, desc: `${n} service pages: text, FAQs, steps and SEO.` },
+      { href: `/admin/submissions`, name: `${mName} inquiries`, desc: `Quote requests and messages sent for ${mName}.` },
+      { href: `/${market}`, name: 'View live page ↗', desc: `Open the ${mName} page on the website.` },
+    ];
+    return (
+      <>
+        <div className="adm-head">
+          <div>
+            <h1>{`Pages · ${mName}`}</h1>
+            <p>Showing only what belongs to {mName}. Choose "All countries · Main site" in the sidebar to edit the main pages (Home, About, Services, Contact and so on).</p>
+          </div>
+        </div>
+        <div className="adm-pagegrid">
+          {cards.map((c) => (
+            <Link key={c.href} href={c.href} className="adm-pagecard" {...(c.name.startsWith('View') ? { target: '_blank' } : {})}>
+              <span className="adm-pagecard__top">
+                <strong>{c.name}</strong>
+              </span>
+              <span className="adm-pagecard__desc">{c.desc}</span>
+            </Link>
+          ))}
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <div className="adm-head">

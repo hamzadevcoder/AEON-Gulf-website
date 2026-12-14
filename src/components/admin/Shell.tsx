@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 export type NavItem = { href: string; label: string; count?: number; group?: string };
 
 /** Sidebar navigation with the current page highlighted; collapses to a drawer on small screens. */
-export function Shell({ nav, side, children }: { nav: NavItem[]; side: React.ReactNode; children: React.ReactNode }) {
+export function Shell({ nav, side, top, children }: { nav: NavItem[]; side: React.ReactNode; top?: React.ReactNode; children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
@@ -28,6 +28,7 @@ export function Shell({ nav, side, children }: { nav: NavItem[]; side: React.Rea
           <img src="/brand/aeon-gulf-white.svg" alt="AEON Gulf" />
           <span>Admin</span>
         </Link>
+        {top}
         <nav className="adm-nav" aria-label="Dashboard">
           {nav.map((n) => {
             const heading = n.group && n.group !== lastGroup ? n.group : null;

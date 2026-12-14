@@ -5,6 +5,7 @@ import { isServiceTranslated } from '@/server/content';
 import { requireDb, schema } from '@/server/db';
 import { groupInfo, groupOrder, servicePath } from '@/content/services';
 import { ConfirmForm } from '@/components/admin/Form';
+import { getMarket } from '@/server/market';
 import { togglePublished } from '../../_actions/content';
 
 export const metadata = { title: 'Services' };
@@ -12,6 +13,7 @@ export const metadata = { title: 'Services' };
 export default async function ServicesAdmin({ searchParams }: { searchParams: Promise<{ country?: string; q?: string; deleted?: string }> }) {
   await requirePermission('content.edit', 'page');
   const sp = await searchParams;
+  const market = await getMarket();
   const db = requireDb();
   const [rows, countries] = await Promise.all([
     db
@@ -20,7 +22,9 @@ export default async function ServicesAdmin({ searchParams }: { searchParams: Pr
       .orderBy(asc(schema.services.country), asc(schema.services.sort), asc(schema.services.name)),
     db.select().from(schema.countries).orderBy(asc(schema.countries.sort)),
   ]);
-  const country = countries.some((c) => c.slug === sp.country) ? sp.country! : countries[0]?.slug;
+  const wanted = sp.country ?? (market !== 'all' ? market : undefined);
+  const country = countries.some((c) => c.slug === wanted) ? wanted! : countries[0]?.slug;
+  const tabs = market === 'all' ? countries : countries.filter((c) => c.slug === market);
   const q = (sp.q ?? '').toLowerCase();
   const list = rows.filter((r) => r.country === country && (!q || r.name.toLowerCase().includes(q)));
 
@@ -37,7 +41,7 @@ export default async function ServicesAdmin({ searchParams }: { searchParams: Pr
       </div>
       {sp.deleted && <p className="adm-notice adm-notice--ok">Service deleted.</p>}
       <nav className="adm-tabs" aria-label="Country">
-        {countries.map((c) => (
+        {tabs.map((c) => (
           <Link key={c.slug} href={`/admin/services?country=${c.slug}`} aria-current={c.slug === country ? 'true' : undefined}>
             {`${c.name} (${rows.filter((r) => r.country === c.slug).length})`}
           </Link>

@@ -5,6 +5,7 @@ import { requireDb, schema } from '@/server/db';
 import { can } from '@/lib/permissions';
 import { statusLabels, statuses, typeLabels, formKinds, type Status, type FormKind } from '@/lib/submissions';
 import { fmtDate } from '@/lib/format';
+import { getMarket } from '@/server/market';
 import { BulkBar } from './BulkBar';
 
 export const metadata = { title: 'Inquiries' };
@@ -19,6 +20,7 @@ export default async function Submissions({ searchParams }: { searchParams: Prom
   const type = formKinds.includes(sp.type as FormKind) ? (sp.type as FormKind) : undefined;
   const q = (sp.q ?? '').trim().slice(0, 100);
   const page = Math.max(1, Number(sp.page) || 1);
+  const market = await getMarket();
   const db = requireDb();
   const s = schema.submissions;
 
@@ -26,6 +28,7 @@ export default async function Submissions({ searchParams }: { searchParams: Prom
   if (status) where.push(eq(s.status, status));
   else where.push(or(eq(s.status, 'new'), eq(s.status, 'in_progress'), eq(s.status, 'responded'), eq(s.status, 'closed'))!); // hide spam unless asked
   if (type) where.push(eq(s.type, type));
+  if (market !== 'all') where.push(eq(s.country, market));
   if (q) {
     const like = `%${q.replace(/[%_]/g, '\\$&')}%`;
     where.push(or(ilike(s.name, like), ilike(s.email, like), ilike(s.company, like), ilike(s.service, like), ilike(s.message, like))!);

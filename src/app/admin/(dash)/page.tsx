@@ -6,12 +6,17 @@ import { can } from '@/lib/permissions';
 import { emailConfigured } from '@/server/email';
 import { statusLabels, typeLabels } from '@/lib/submissions';
 import { fmtDate } from '@/lib/format';
+import { getMarket, markets } from '@/server/market';
 
 export const metadata = { title: 'Overview' };
 
 export default async function Overview({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const user = await requireUser();
   const { denied } = await searchParams;
+  const market = await getMarket();
+  const mName = markets.find((m) => m.slug === market)?.name;
+  const subs = schema.submissions;
+  const inC = market !== 'all' ? [eq(subs.country, market)] : [];
   const db = requireDb();
   const canInquiries = can(user.role, 'submissions.view');
   const since = new Date(Date.now() - 30 * 86_400_000);
@@ -21,17 +26,17 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       ? db
           .select({ type: schema.submissions.type, status: schema.submissions.status, n: sql<number>`count(*)::int` })
           .from(schema.submissions)
-          .where(gte(schema.submissions.createdAt, since))
+          .where(and(gte(schema.submissions.createdAt, since), ...inC))
           .groupBy(schema.submissions.type, schema.submissions.status)
       : Promise.resolve([]),
-    canInquiries ? db.select().from(schema.submissions).orderBy(desc(schema.submissions.createdAt)).limit(8) : Promise.resolve([]),
-    db.select({ services: sql<number>`count(*)::int` }).from(schema.services).where(eq(schema.services.published, true)),
+    canInquiries ? db.select().from(subs).where(and(...inC)).orderBy(desc(subs.createdAt)).limit(8) : Promise.resolve([]),
+    db.select({ services: sql<number>`count(*)::int` }).from(schema.services).where(and(eq(schema.services.published, true), ...(market !== 'all' ? [eq(schema.services.country, market)] : []))),
     db.select({ recipients: sql<number>`count(*)::int` }).from(schema.notificationRecipients).where(eq(schema.notificationRecipients.active, true)),
     db.select({ n: sql<number>`count(*)::int` }).from(schema.emailLog).where(and(eq(schema.emailLog.status, 'failed'), gte(schema.emailLog.createdAt, new Date(Date.now() - 7 * 86_400_000)))),
   ]);
   const sum = (f: (c: (typeof counts)[number]) => boolean) => counts.filter(f).reduce((a, c) => a + c.n, 0);
   const [{ newAll }] = canInquiries
-    ? await db.select({ newAll: sql<number>`count(*)::int` }).from(schema.submissions).where(eq(schema.submissions.status, 'new'))
+    ? await db.select({ newAll: sql<number>`count(*)::int` }).from(schema.submissions).where(and(eq(schema.submissions.status, 'new'), ...inC))
     : [{ newAll: 0 }];
 
   return (
@@ -39,7 +44,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <div className="adm-head">
         <div>
           <h1>{`Welcome, ${user.name.split(' ')[0]}`}</h1>
-          <p>Here is what is happening on the website.</p>
+          <p>{mName ? `Showing ${mName} only. Change the country in the sidebar to see everything.` : 'Here is what is happening on the website.'}</p>
         </div>
       </div>
       {denied && <p className="adm-notice adm-notice--warn">Your role does not have access to that page.</p>}

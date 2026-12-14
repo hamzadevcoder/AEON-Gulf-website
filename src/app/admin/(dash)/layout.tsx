@@ -5,14 +5,17 @@ import { can } from '@/lib/permissions';
 import { roleLabels } from '@/lib/permissions';
 import { Shell, type NavItem } from '@/components/admin/Shell';
 import { logout } from '../_actions/auth';
+import { MarketSwitch } from '@/components/admin/MarketSwitch';
+import { getMarket, markets } from '@/server/market';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const market = await getMarket();
   let newCount = 0;
   if (db && can(user.role, 'submissions.view')) {
-    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.submissions).where(and(eq(schema.submissions.status, 'new')));
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.submissions).where(and(eq(schema.submissions.status, 'new'), ...(market !== 'all' ? [eq(schema.submissions.country, market)] : [])));
     newCount = n;
   }
   const all: (NavItem & { show: boolean })[] = [
@@ -31,6 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ];
   return (
     <Shell
+      top={<MarketSwitch value={market} options={[...markets]} />}
       nav={all.filter((n) => n.show).map(({ show: _s, ...n }) => n)}
       side={
         <div className="adm-side__user">

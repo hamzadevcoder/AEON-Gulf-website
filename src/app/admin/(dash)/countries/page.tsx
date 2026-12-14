@@ -2,16 +2,19 @@ import Link from 'next/link';
 import { asc, sql } from 'drizzle-orm';
 import { requirePermission } from '@/server/auth';
 import { requireDb, schema } from '@/server/db';
+import { getMarket } from '@/server/market';
 
 export const metadata = { title: 'Countries' };
 
 export default async function CountriesAdmin() {
   await requirePermission('content.edit', 'page');
+  const market = await getMarket();
   const db = requireDb();
-  const [rows, counts] = await Promise.all([
+  const [allRows, counts] = await Promise.all([
     db.select().from(schema.countries).orderBy(asc(schema.countries.sort)),
     db.select({ country: schema.services.country, n: sql<number>`count(*)::int` }).from(schema.services).groupBy(schema.services.country),
   ]);
+  const rows = market === 'all' ? allRows : allRows.filter((c) => c.slug === market);
   return (
     <>
       <div className="adm-head">

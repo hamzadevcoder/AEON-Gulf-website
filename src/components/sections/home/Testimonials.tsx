@@ -32,10 +32,14 @@ export function Testimonials({ text }: { text: Blocks['home.testimonials'] }) {
     const card = cards[i];
     if (!card || !track.current?.parentElement) return;
     const view = track.current.parentElement.clientWidth;
-    gsap.to(track.current, { x: view / 2 - (card.offsetLeft + card.offsetWidth / 2), duration, ease: 'expo.out', overwrite: true });
+    // Wide screens: when every card fits, centre the whole set and light them all.
+    const fits = track.current.scrollWidth <= view - 40;
+    const x = fits ? (view - track.current.scrollWidth) / 2 : view / 2 - (card.offsetLeft + card.offsetWidth / 2);
+    gsap.to(track.current, { x, duration, ease: 'expo.out', overwrite: true });
     cards.forEach((c, n) => {
+      const lit = fits || n === i;
       c.classList.toggle('is-active', n === i);
-      gsap.to(c, { opacity: n === i ? 1 : 0.35, scale: n === i ? 1 : 0.94, duration: duration * 0.7, ease: 'power2.out', overwrite: true });
+      gsap.to(c, { opacity: lit ? 1 : 0.35, scale: lit ? 1 : 0.94, duration: duration * 0.7, ease: 'power2.out', overwrite: true });
     });
   };
 
@@ -50,7 +54,14 @@ export function Testimonials({ text }: { text: Blocks['home.testimonials'] }) {
   useEffect(() => {
     const onResize = () => place(index, 0);
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const ro = typeof ResizeObserver !== 'undefined' && track.current?.parentElement ? new ResizeObserver(onResize) : null;
+    if (ro && track.current?.parentElement) ro.observe(track.current.parentElement);
+    window.addEventListener('load', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('load', onResize);
+      ro?.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
