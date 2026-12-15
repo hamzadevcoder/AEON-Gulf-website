@@ -3805,3 +3805,41 @@ body {
     width: 96px;
   }
 }
+
+/* ------------------------------------------------------------------ Grey sections: Islamic geometric texture
+   (design sample from Danish). Applies to every grey section (.tone-ice) on every page, including the rising steps
+   above it, so no grey area looks empty. To change the look edit these three values; to remove it delete this block. */
+:root {
+  --texture-bg: #e8e8ea;                                  /* the sample's grey */
+  --texture-img: url('/images/texture-grey.png');         /* white lines on a transparent background */
+  --texture-size: 604px;                                  /* one repeat; lower = finer pattern */
+}
+@media (max-width: 700px) {
+  :root { --texture-size: 400px; }
+}
+.tone-ice {
+  --section-bg: var(--texture-bg);
+  background-color: var(--texture-bg);
+  background-image: var(--texture-img);
+  background-repeat: repeat;
+  background-position: center top;
+  background-size: var(--texture-size) auto;
+}
+/* The steps carry the same texture, lined up with the section below. --col = the step's column (0 to 3 from the left). */
+.tone-ice .stairs {
+  container-type: inline-size;
+}
+.tone-ice .stairs span {
+  --col: 0;
+  background-image: var(--texture-img);
+  background-repeat: repeat;
+  background-size: var(--texture-size) auto;
+  background-position: calc(50cqw - var(--texture-size) / 2 - var(--col) * 25cqw) 100%;
+}
+.tone-ice .stairs span:nth-child(2) { --col: 1; }
+.tone-ice .stairs span:nth-child(3) { --col: 2; }
+.tone-ice .stairs span:nth-child(4) { --col: 3; }
+[dir='rtl'] .tone-ice .stairs span:nth-child(1) { --col: 3; }
+[dir='rtl'] .tone-ice .stairs span:nth-child(2) { --col: 2; }
+[dir='rtl'] .tone-ice .stairs span:nth-child(3) { --col: 1; }
+[dir='rtl'] .tone-ice .stairs span:nth-child(4) { --col: 0; }
